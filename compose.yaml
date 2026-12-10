@@ -1,14 +1,16 @@
 services:
   calpine:
-    image: ghcr.io/eugeneyng/calpine:latest
     container_name: calpine
+    image: ghcr.io/eugeneyng/calpine:latest
+    networks:
+      - default
+    ports:
+      - "5000:5000"
     restart: unless-stopped
     volumes:
       - ./data:/data
-    networks:
-      - default
 
 networks:
   default:
-    name: network
     external: true
+    name: network
