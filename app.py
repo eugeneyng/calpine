@@ -1,30 +1,51 @@
 import logging
-import os
 from datetime import date, datetime, time, timezone
-from urllib.parse import urlparse
 from uuid import uuid4
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo
 
 import caldav
-from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_from_directory
 from icalendar import Calendar, Event, Timezone
 
-load_dotenv()
+from config import ConfigError, ConfigStore, config_path, default_config
+
 app = Flask(__name__)
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-TZ_NAME = os.getenv("TZ", "UTC")
-try:
-    SERVER_TIMEZONE = ZoneInfo(TZ_NAME)
-except ZoneInfoNotFoundError as error:
-    raise RuntimeError(f"TZ must be a valid IANA timezone, got {TZ_NAME!r}") from error
-
-CALDAV_URL = os.getenv("CALDAV_URL") or "http://localhost:5232/"
-CALDAV_USERNAME = os.getenv("CALDAV_USERNAME") or ""
-CALDAV_PASSWORD = os.getenv("CALDAV_PASSWORD") or ""
 FREQUENCIES = ("daily", "weekly", "monthly", "yearly")
+
+_calendar = None
+TZ_NAME = "UTC"
+SERVER_TIMEZONE = ZoneInfo(TZ_NAME)
+CALDAV_URL = ""
+CALDAV_USERNAME = ""
+CALDAV_PASSWORD = ""
+DEBUG = False
+
+
+def apply_config(config):
+    """Point the running process at a freshly loaded configuration."""
+    global TZ_NAME, SERVER_TIMEZONE, CALDAV_URL, CALDAV_USERNAME, CALDAV_PASSWORD
+    global DEBUG, _calendar
+    TZ_NAME = config["timezone"]
+    SERVER_TIMEZONE = ZoneInfo(TZ_NAME)
+    CALDAV_URL = config["caldav"]["url"]
+    CALDAV_USERNAME = config["caldav"]["username"]
+    CALDAV_PASSWORD = config["caldav"]["password"]
+    DEBUG = config["debug"]
+    # New credentials or a new server make the cached principal stale.
+    _calendar = None
+
+
+CONFIG = ConfigStore(config_path())
+try:
+    apply_config(CONFIG.load())
+except ConfigError as error:
+    # Don't let a broken file stop the app from booting: the settings page can
+    # still show the raw text and let the user repair it.
+    logger.warning("Could not load %s: %s", CONFIG.path, error)
+    apply_config(default_config())
 
 
 def add_server_timezone(cal):
@@ -55,13 +76,6 @@ def parse_date(value, all_day=False):
 def is_all_day(component):
     start = component.decoded("DTSTART") if component.get("DTSTART") else None
     return isinstance(start, date) and not isinstance(start, datetime)
-
-
-if not urlparse(CALDAV_URL).scheme or not urlparse(CALDAV_URL).netloc:
-    raise RuntimeError("CALDAV_URL must include a scheme and host, e.g. http://localhost:5232/")
-
-
-_calendar = None
 
 
 def calendar():
@@ -299,6 +313,45 @@ def index():
     return send_from_directory(app.root_path, "index.html")
 
 
+@app.get("/settings")
+def settings():
+    # Create the file on first visit so it appears on the mounted volume.
+    try:
+        CONFIG.ensure()
+    except ConfigError as error:
+        logger.warning("Could not create %s: %s", CONFIG.path, error)
+    return send_from_directory(app.root_path, "settings.html")
+
+
+@app.get("/api/config")
+def get_config():
+    try:
+        CONFIG.load()
+        valid, error = True, ""
+    except ConfigError as exc:
+        valid, error = False, str(exc)
+    return jsonify(
+        yaml=CONFIG.raw_text(),
+        valid=valid,
+        error=error,
+        path=str(CONFIG.path),
+    )
+
+
+@app.put("/api/config")
+def put_config():
+    payload = request.get_json(silent=True) or {}
+    raw = payload.get("yaml")
+    if not isinstance(raw, str):
+        return jsonify(error="Send the configuration as a 'yaml' string"), 400
+    try:
+        config = CONFIG.save(raw)
+    except ConfigError as error:
+        return jsonify(error=str(error)), 400
+    apply_config(config)
+    return jsonify(status="success", path=str(CONFIG.path))
+
+
 @app.get("/api/timezone")
 def get_timezone():
     return jsonify(timezone=TZ_NAME)
@@ -431,4 +484,9 @@ def delete_event(event_id):
 
 
 if __name__ == "__main__":
-    app.run(debug=os.getenv("FLASK_DEBUG") == "1", host="0.0.0.0", port=5000)
+    # Create config.yml in the mounted volume on first boot.
+    try:
+        CONFIG.ensure()
+    except ConfigError as error:
+        logger.warning("Could not create %s: %s", CONFIG.path, error)
+    app.run(debug=DEBUG, host="0.0.0.0", port=5000)

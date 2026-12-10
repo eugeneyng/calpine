@@ -1,0 +1,167 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>calpine · settings</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+  </head>
+  <body class="bg-body-tertiary">
+    <main class="container py-4" style="max-width: 900px">
+      <div class="d-flex align-items-center gap-2 mb-3">
+        <a class="btn btn-sm btn-outline-secondary" href="/" title="Back to calendar">
+          <i class="bi bi-arrow-left"></i>
+        </a>
+        <h4 class="mb-0">Settings</h4>
+        <span class="text-muted small ms-auto" id="path"></span>
+      </div>
+
+      <div class="alert alert-danger d-none" id="error" role="alert"></div>
+      <div class="alert alert-success d-none" id="saved" role="alert">Settings saved and applied.</div>
+
+      <div class="card shadow-sm">
+        <div class="card-header d-flex align-items-center gap-2">
+          <span>config.yml</span>
+          <span class="badge text-bg-secondary d-none" id="invalid">invalid file</span>
+          <span class="spinner-border spinner-border-sm text-primary d-none ms-auto" id="loading" role="status">
+            <span class="visually-hidden">Loading</span>
+          </span>
+          <span class="ms-auto small text-muted d-none" id="dirty">Unsaved changes</span>
+        </div>
+        <div class="card-body">
+          <p class="text-muted small mb-2">
+            Edit the YAML below directly. Saving validates the file and applies the
+            new values immediately. Changes to the CalDAV connection take effect on
+            the next calendar request, and <code>debug</code> needs a restart.
+          </p>
+          <textarea
+            id="config"
+            class="form-control font-monospace"
+            rows="22"
+            spellcheck="false"
+            autocomplete="off"
+            autocapitalize="off"
+            aria-label="config.yml contents"
+          ></textarea>
+        </div>
+        <div class="card-footer d-flex gap-2 align-items-center">
+          <button class="btn btn-primary" id="save">
+            <i class="bi bi-floppy"></i> Save
+          </button>
+          <button class="btn btn-outline-secondary" id="reload">Reload</button>
+          <span class="text-muted small ms-auto">Ctrl/⌘ + S to save</span>
+        </div>
+      </div>
+
+      <p class="text-muted small mt-3 mb-0">
+        This file contains your CalDAV password, and the settings page has no login.
+        Only expose calpine on a trusted network.
+      </p>
+    </main>
+
+    <script>
+      const editor = document.getElementById("config");
+      const errorBox = document.getElementById("error");
+      const savedBox = document.getElementById("saved");
+      const invalidBadge = document.getElementById("invalid");
+      const loading = document.getElementById("loading");
+      const dirtyLabel = document.getElementById("dirty");
+      const pathLabel = document.getElementById("path");
+      const saveButton = document.getElementById("save");
+      const reloadButton = document.getElementById("reload");
+      let initial = "";
+
+      function setError(message) {
+        errorBox.textContent = message || "";
+        errorBox.classList.toggle("d-none", !message);
+      }
+
+      function setDirty(dirty) {
+        dirtyLabel.classList.toggle("d-none", !dirty);
+      }
+
+      function setLoading(active) {
+        loading.classList.toggle("d-none", !active);
+        saveButton.disabled = active;
+        reloadButton.disabled = active;
+      }
+
+      function apply(data) {
+        editor.value = data.yaml;
+        initial = data.yaml;
+        pathLabel.textContent = data.path;
+        invalidBadge.classList.toggle("d-none", data.valid !== false);
+        setError(data.valid === false ? data.error : "");
+        setDirty(false);
+      }
+
+      async function load() {
+        if (editor.value !== initial && !confirm("Discard unsaved changes?")) return;
+        setLoading(true);
+        savedBox.classList.add("d-none");
+        try {
+          const response = await fetch("/api/config", { cache: "no-store" });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Could not load config.yml");
+          apply(data);
+        } catch (error) {
+          setError(error.message);
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      async function save() {
+        setLoading(true);
+        savedBox.classList.add("d-none");
+        setError("");
+        try {
+          const response = await fetch("/api/config", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ yaml: editor.value }),
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Could not save config.yml");
+          initial = editor.value;
+          pathLabel.textContent = data.path;
+          invalidBadge.classList.add("d-none");
+          setDirty(false);
+          savedBox.classList.remove("d-none");
+        } catch (error) {
+          setError(error.message);
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      editor.addEventListener("input", () => setDirty(editor.value !== initial));
+      editor.addEventListener("keydown", event => {
+        // Keep the browser from moving focus when tabbing through YAML.
+        if (event.key === "Tab") {
+          event.preventDefault();
+          const start = editor.selectionStart;
+          const end = editor.selectionEnd;
+          editor.setRangeText("  ", start, end, "end");
+          setDirty(editor.value !== initial);
+        }
+      });
+      document.getElementById("save").addEventListener("click", save);
+      document.getElementById("reload").addEventListener("click", load);      document.addEventListener("keydown", event => {
+        if ((event.ctrlKey || event.metaKey) && event.key === "s") {
+          event.preventDefault();
+          if (!saveButton.disabled) save();
+        }
+      });
+      window.addEventListener("beforeunload", event => {
+        if (editor.value !== initial) {
+          event.preventDefault();
+          event.returnValue = "";
+        }
+      });
+
+      load();
+    </script>
+  </body>
+</html>

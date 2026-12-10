@@ -2,10 +2,8 @@ services:
   calpine:
     build: .
     container_name: calpine
-    env_file:
-      - .env
     environment:
-      TZ: ${TZ:-UTC}
+      CONFIG_PATH: /data/config.yml
     # extra_hosts:
     #   - "host.docker.internal:host-gateway"
     image: calpine
@@ -14,8 +12,13 @@ services:
     # ports:
     #   - "5000:5000"
     restart: unless-stopped
+    volumes:
+      - calpine-data:/data
 
 networks:
   default:
     name: network
     external: true
+
+volumes:
+  calpine-data:

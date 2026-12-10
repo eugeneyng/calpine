@@ -1,4 +1,5 @@
 .env
+config.yml
 .git
 venv
 __pycache__

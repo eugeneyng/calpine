@@ -1,0 +1,16 @@
+# calpine configuration
+# Copy this file to config.yml (or /data/config.yml in Docker) and edit it,
+# or edit it from the Settings page at /settings.
+
+# IANA timezone used to display and create events.
+timezone: UTC
+
+caldav:
+  # Base URL of your CalDAV server.
+  url: http://host.docker.internal:5232/
+  username: admin
+  password: admin
+
+# Run Flask's development server in debug mode. Keep false in production.
+# Changing this requires a restart.
+debug: false

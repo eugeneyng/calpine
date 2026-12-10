@@ -11,6 +11,7 @@
 
 - [Introduction](#introduction)
   - [Features](#features)
+- [Configuration](#configuration)
 - [Contribute](#contribute)
   - [Contribute as a community](#contribute-as-a-community)
   - [Contribute as a developer](#contribute-as-a-developer)
@@ -23,6 +24,48 @@
 calpine is an open source front end for CalDAV. It's intended to interface with [Radicale](https://radicale.org) and [Baikal](https://sabre.io/baikal/). It was made because I didn't find there to be any good front-ends to the CalDAV servers.
 
 ### Features
+
+## Configuration
+
+calpine is configured through a single `config.yml` file, not environment
+variables. It is created on first run and can be edited either directly on disk
+or from the built-in settings page at `/settings`.
+
+```yaml
+timezone: UTC
+caldav:
+  url: http://localhost:5232/
+  username: admin
+  password: admin
+debug: false
+```
+
+Saving from the settings page validates the YAML and applies the new values to
+the running app without a restart. `debug` is the exception: it only takes
+effect the next time calpine starts. `config.example.yml` is a starting point.
+
+The settings page has no login and displays the CalDAV password, so only expose
+calpine on a trusted network.
+
+### Docker
+
+In Docker the file lives at `/data/config.yml`, on the `calpine-data` volume, so
+it survives container rebuilds and restarts:
+
+```sh
+docker compose up -d --build
+docker compose exec calpine cat /data/config.yml
+```
+
+To edit it directly instead of using the web page, write to the volume:
+
+```sh
+docker compose exec calpine vi /data/config.yml
+```
+
+Existing `TZ`, `CALDAV_URL`, `CALDAV_USERNAME`, `CALDAV_PASSWORD` and
+`FLASK_DEBUG` environment variables are still used to seed the defaults the
+first time the file is generated. After that, `config.yml` is authoritative.
 
 ## Contribute
 
