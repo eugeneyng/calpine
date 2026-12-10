@@ -6,6 +6,8 @@
 [![Stargazers][stars-shield]][stars-url]
 [![Issues][issues-shield]][issues-url]
 [![project_license][license-shield]][license-url]
+[![GHCR][ghcr-shield]][ghcr-url]
+[![Docker Hub][dockerhub-shield]][dockerhub-url]
 
 ## Table of contents
 
@@ -49,13 +51,27 @@ calpine on a trusted network.
 
 ### Docker
 
+Published images are available on both registries:
+
+```sh
+docker pull ghcr.io/eugeneyng/calpine:latest
+# or
+docker pull squeegene/calpine:latest
+```
+
 In Docker the file lives at `/data/config.yml`, on the `calpine-data` volume, so
 it survives container rebuilds and restarts:
 
 ```sh
-docker compose up -d --build
+docker compose up -d
 docker compose exec calpine cat /data/config.yml
 ```
+
+To build the image locally instead of pulling, uncomment `build: .` in
+`compose.yaml` and run `docker compose up -d --build`.
+
+Pushing a tag like `v1.2.3` builds and publishes `1.2.3`, `1.2` and `latest`
+tags for both `linux/amd64` and `linux/arm64`.
 
 To edit it directly instead of using the web page, write to the volume:
 
@@ -108,6 +124,10 @@ You can support the development of calpine [on Ko-Fi](https://ko-fi.com/eugeneng
 [issues-url]: https://github.com/eugeneyng/calpine/issues
 [license-shield]: https://img.shields.io/github/license/eugeneyng/calpine.svg
 [license-url]: https://github.com/eugeneyng/calpine/blob/master/LICENSE
+[ghcr-shield]: https://img.shields.io/badge/ghcr.io-eugeneyng%2Fcalpine-2496ED?logo=github&logoColor=fff
+[ghcr-url]: https://github.com/eugeneyng/calpine/pkgs/container/calpine
+[dockerhub-shield]: https://img.shields.io/docker/v/squeegene/calpine?logo=docker&logoColor=fff&label=dockerhub
+[dockerhub-url]: https://hub.docker.com/r/squeegene/calpine
 <!-- Shields.io badges. You can a comprehensive list with many more badges at: https://github.com/inttter/md-badges -->
 [Alpine.js]: https://img.shields.io/badge/Alpine.js-8BC0D0?logo=alpinedotjs&logoColor=fff
 [Alpine-url]: https://alpinejs.dev/
