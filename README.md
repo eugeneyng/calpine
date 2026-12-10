@@ -1,5 +1,5 @@
 ## calpine
-[Version 0.1.0](https://semver.org/)
+[Version 0.0.1](https://semver.org/)
 
 [![Contributors][contributors-shield]][contributors-url]
 [![Forks][forks-shield]][forks-url]
@@ -59,25 +59,26 @@ docker pull ghcr.io/eugeneyng/calpine:latest
 docker pull squeegene/calpine:latest
 ```
 
-In Docker the file lives at `/data/config.yml`, on the `calpine-data` volume, so
-it survives container rebuilds and restarts:
+In Docker the config lives at `/data/config.yml` inside the container, backed by
+`./data/config.yml` on the host. It survives container rebuilds and restarts,
+and Docker creates `./data` and seeds the file on first run:
 
 ```sh
 docker compose up -d
 docker compose exec calpine cat /data/config.yml
 ```
 
-To build the image locally instead of pulling, uncomment `build: .` in
+To edit it directly instead of using the web page, edit the file on the host:
+
+```sh
+vi ./data/config.yml
+```
+
+To build the image locally instead of pulling, add `build: .` to the service in
 `compose.yaml` and run `docker compose up -d --build`.
 
 Pushing a tag like `v1.2.3` builds and publishes `1.2.3`, `1.2` and `latest`
 tags for both `linux/amd64` and `linux/arm64`.
-
-To edit it directly instead of using the web page, write to the volume:
-
-```sh
-docker compose exec calpine vi /data/config.yml
-```
 
 Existing `TZ`, `CALDAV_URL`, `CALDAV_USERNAME`, `CALDAV_PASSWORD` and
 `FLASK_DEBUG` environment variables are still used to seed the defaults the

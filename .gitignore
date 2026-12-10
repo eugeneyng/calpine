@@ -1,5 +1,6 @@
 .env
 config.yml
+data/
 __pycache__/
 *.py[cod]
 venv/

@@ -1,26 +1,14 @@
 services:
   calpine:
-    # Uncomment `build` to build locally instead of pulling a published image.
-    # build: .
     image: ghcr.io/eugeneyng/calpine:latest
-    pull_policy: always
     container_name: calpine
-    environment:
-      CONFIG_PATH: /data/config.yml
-    # extra_hosts:
-    #   - "host.docker.internal:host-gateway"
-    networks:
-      - default
-    # ports:
-    #   - "5000:5000"
     restart: unless-stopped
     volumes:
-      - calpine-data:/data
+      - ./data:/data
+    networks:
+      - default
 
 networks:
   default:
     name: network
     external: true
-
-volumes:
-  calpine-data:
